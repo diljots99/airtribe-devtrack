@@ -6,9 +6,13 @@ STATUSES = ('open', 'in_progress', 'resolved', 'closed')
 PRIORITIES = ('low', 'medium', 'high', 'critical')
 
 
-def _is_int(value):
+def _is_id(value):
     # bool is a subclass of int, so rule it out explicitly.
-    return isinstance(value, int) and not isinstance(value, bool)
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _is_blank(value):
+    return not isinstance(value, str) or not value.strip()
 
 
 class BaseEntity(ABC):
@@ -28,13 +32,13 @@ class Reporter(BaseEntity):
         self.team = team
 
     def validate(self):
-        if not _is_int(self.id):
-            raise ValueError('id must be an integer')
-        if not self.name:
+        if not _is_id(self.id):
+            raise ValueError('id must be a positive integer')
+        if _is_blank(self.name):
             raise ValueError('Name cannot be empty')
         if not isinstance(self.email, str) or '@' not in self.email:
             raise ValueError('Invalid email')
-        if not self.team:
+        if _is_blank(self.team):
             raise ValueError('Team cannot be empty')
 
 
@@ -49,16 +53,18 @@ class Issue(BaseEntity):
         self.created_at = created_at or str(datetime.now())
 
     def validate(self):
-        if not _is_int(self.id):
-            raise ValueError('id must be an integer')
-        if not self.title:
+        if not _is_id(self.id):
+            raise ValueError('id must be a positive integer')
+        if _is_blank(self.title):
             raise ValueError('Title cannot be empty')
+        if not isinstance(self.description, str):
+            raise ValueError('Description must be text')
         if self.status not in STATUSES:
             raise ValueError(f"Status must be one of: {', '.join(STATUSES)}")
         if self.priority not in PRIORITIES:
             raise ValueError(f"Priority must be one of: {', '.join(PRIORITIES)}")
-        if not _is_int(self.reporter_id):
-            raise ValueError('reporter_id must be an integer')
+        if not _is_id(self.reporter_id):
+            raise ValueError('reporter_id must be a positive integer')
 
     def describe(self):
         return f"{self.title} [{self.priority}]"

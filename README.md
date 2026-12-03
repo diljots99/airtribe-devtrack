@@ -31,11 +31,11 @@ Optional: set `DEVTRACK_DATA_DIR` to keep the two JSON files in another folder (
 DJANGO_DEBUG=1 python manage.py test issues
 ```
 
-32 tests cover the classes, every endpoint, the error responses and the settings check.
+34 tests cover the classes, every endpoint, the error responses and the settings check.
 
 ## Endpoints
 
-All requests and responses are JSON. Errors come back as `{"error": "<what went wrong>"}`.
+All requests and responses are JSON. Errors come back as `{"error": "<what went wrong>"}`. The trailing slash is optional (`/api/issues` works too). Ids must be positive whole numbers; text fields cannot be blank or only spaces.
 
 ### Reporters
 
@@ -65,7 +65,11 @@ The `message` depends on the priority:
 - `low` uses `LowPriorityIssue`: `<title>` plus "low priority, handle when free"
 - `medium` and `high` use `Issue`: `<title> [<priority>]`
 
-### Example
+### Try it in Postman
+
+Import `docs/DevTrack.postman_collection.json` (File, Import). It has all 12 requests in order, including the ones that should fail, and a `baseUrl` variable set to `http://127.0.0.1:8000`. Run it on empty data files.
+
+### Example with curl
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/reporters/ -H 'Content-Type: application/json' \
@@ -79,10 +83,13 @@ The second call returns 201 with the issue, a `created_at` time and `"message": 
 
 ## Postman screenshots
 
-<!-- Add the screenshots before submitting: at least one success and one failure. -->
+Success: `POST /api/issues/` creates a critical issue and returns 201 with the `[URGENT]` message.
 
-- Success: `POST /api/issues/` returns 201 (`docs/postman-create-issue-201.png`)
-- Failure: `GET /api/issues/?id=99` returns 404 (`docs/postman-issue-not-found-404.png`)
+![Create issue returns 201](docs/postman-create-issue-201.png)
+
+Failure: `GET /api/issues/?id=99` returns 404 `Issue not found`.
+
+![Missing issue returns 404](docs/postman-issue-not-found-404.png)
 
 ## Design decision
 
@@ -104,6 +111,7 @@ devtrack/
     views.py       the endpoints and the JSON file helpers
     urls.py        /api/reporters/ and /api/issues/
     tests.py
+  docs/            Postman collection and screenshots
   reporters.json   data
   issues.json      data
 ```

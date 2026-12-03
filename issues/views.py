@@ -18,7 +18,7 @@ def load(filename):
     path = settings.DATA_DIR / filename
     if not path.exists():
         return []
-    with open(path) as f:
+    with open(path, encoding='utf-8') as f:
         return json.load(f)
 
 
@@ -27,15 +27,20 @@ def save(filename, records):
     # ponytail: no lock, two writes at the same moment can lose one; use a database for real traffic.
     path = settings.DATA_DIR / filename
     tmp = path.with_suffix('.tmp')
-    with open(tmp, 'w') as f:
-        json.dump(records, f, indent=2)
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(records, f, indent=2, ensure_ascii=False)
     os.replace(tmp, path)
 
 
 # ---- helpers ----
 
+def respond(data, status=200):
+    # ensure_ascii=False keeps the em dash in describe() and non-English titles readable.
+    return JsonResponse(data, status=status, safe=False, json_dumps_params={'ensure_ascii': False})
+
+
 def error(message, status):
-    return JsonResponse({'error': message}, status=status)
+    return respond({'error': message}, status)
 
 
 def read_body(request, fields):
@@ -60,14 +65,14 @@ def list_or_get_one(request, records, label):
     """GET handler shared by both resources: ?id=N returns one record, otherwise all."""
     raw_id = request.GET.get('id')
     if raw_id is None:
-        return JsonResponse(records, safe=False)
+        return respond(records)
     try:
         wanted = int(raw_id)
     except ValueError:
         return error('id must be an integer', 400)
     for record in records:
         if record['id'] == wanted:
-            return JsonResponse(record, status=200)
+            return respond(record)
     return error(f'{label} not found', 404)
 
 
@@ -96,7 +101,7 @@ def reporters(request):
 
     records.append(reporter.to_dict())
     save('reporters.json', records)
-    return JsonResponse(reporter.to_dict(), status=201)
+    return respond(reporter.to_dict(), 201)
 
 
 @csrf_exempt
@@ -109,7 +114,7 @@ def issues(request):
             return list_or_get_one(request, records, 'Issue')
         if status not in STATUSES:
             return error(f"Status must be one of: {', '.join(STATUSES)}", 400)
-        return JsonResponse([r for r in records if r['status'] == status], safe=False)
+        return respond([r for r in records if r['status'] == status])
 
     try:
         data = read_body(request, ISSUE_FIELDS)
@@ -140,4 +145,4 @@ def issues(request):
     save('issues.json', records)
     response_data = issue.to_dict()
     response_data['message'] = issue.describe()
-    return JsonResponse(response_data, status=201)
+    return respond(response_data, 201)

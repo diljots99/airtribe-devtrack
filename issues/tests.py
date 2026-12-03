@@ -42,7 +42,9 @@ class PartAModelTests(SimpleTestCase):
             (Reporter(1, '', 'a@b.com', 'backend'), 'Name cannot be empty'),
             (Reporter(1, 'Asha', 'not-an-email', 'backend'), 'Invalid email'),
             (Reporter(1, 'Asha', 'a@b.com', ''), 'Team cannot be empty'),
-            (Reporter('1', 'Asha', 'a@b.com', 'backend'), 'id must be an integer'),
+            (Reporter(1, '   ', 'a@b.com', 'backend'), 'Name cannot be empty'),
+            (Reporter('1', 'Asha', 'a@b.com', 'backend'), 'id must be a positive integer'),
+            (Reporter(0, 'Asha', 'a@b.com', 'backend'), 'id must be a positive integer'),
         ]
         for reporter, message in cases:
             with self.subTest(message=message):
@@ -53,10 +55,14 @@ class PartAModelTests(SimpleTestCase):
         make_issue().validate()
         cases = [
             (make_issue(title=''), 'Title cannot be empty'),
+            (make_issue(title='   '), 'Title cannot be empty'),
+            (make_issue(title=123), 'Title cannot be empty'),
+            (make_issue(description=None), 'Description must be text'),
             (make_issue(status='done'), 'Status must be one of'),
             (make_issue(priority='urgent'), 'Priority must be one of'),
-            (make_issue(reporter_id='1'), 'reporter_id must be an integer'),
-            (make_issue(id=True), 'id must be an integer'),
+            (make_issue(reporter_id='1'), 'reporter_id must be a positive integer'),
+            (make_issue(id=True), 'id must be a positive integer'),
+            (make_issue(id=-3), 'id must be a positive integer'),
         ]
         for issue, message in cases:
             with self.subTest(message=message):
@@ -247,6 +253,19 @@ class IssueEndpointTests(ApiTestCase):
         res = self.client.get('/api/issues/?status=open')
         self.assertEqual([i['id'] for i in res.json()], [1, 3])
         self.assertEqual(self.client.get('/api/issues/?status=resolved').json(), [])
+
+    def test_trailing_slash_is_optional(self):
+        res = self.client.post('/api/issues', json.dumps(dict(
+            title='No slash', description='', status='open', priority='high', reporter_id=1)),
+            content_type='application/json')
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(self.client.get('/api/reporters').status_code, 200)
+
+    def test_response_keeps_non_ascii_readable(self):
+        res = self.add_issue()
+        self.assertIn('— needs immediate attention', res.content.decode('utf-8'))
+        self.add_issue(id=2, title='लॉगिन बटन')
+        self.assertIn('लॉगिन बटन', (self.data_dir / 'issues.json').read_text(encoding='utf-8'))
 
     def test_filter_by_unknown_status_returns_400(self):
         self.assertEqual(self.client.get('/api/issues/?status=done').status_code, 400)
